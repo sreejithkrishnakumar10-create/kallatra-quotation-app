@@ -1,0 +1,9 @@
+{
+  "appId": "com.kallatracore.quotation",
+  "appName": "Kallatra Quote",
+  "webDir": "public",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
