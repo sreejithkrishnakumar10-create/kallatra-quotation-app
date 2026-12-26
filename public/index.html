@@ -15,7 +15,6 @@
       --muted: #64748b;
       --primary: #1e293b;
       --accent: #0f766e;
-      --accent-hover: #115e59;
       --wa: #16a34a;
     }
     * { box-sizing: border-box; }
@@ -131,9 +130,10 @@
       font-size: 13px;
     }
     th, td {
-      padding: 6px 4px;
+      padding: 6px 3px;
       border-bottom: 1px solid var(--border);
       text-align: center;
+      vertical-align: middle;
     }
     th {
       font-size: 11px;
@@ -142,9 +142,34 @@
       line-height: 1.25;
     }
     td input {
-      padding: 6px 6px;
+      padding: 6px 5px;
       font-size: 13px;
       text-align: right;
+    }
+    .qty-cell {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .qty-cell input {
+      min-width: 0;
+      flex: 1;
+    }
+    .unit-sel {
+      width: 62px;
+      padding: 6px 2px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .wire-tag {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+      width: 34px;
+      flex-shrink: 0;
+      text-align: center;
     }
     .total-bar {
       display: flex;
@@ -278,13 +303,6 @@
       <button type="button" class="seg-btn" id="modeNos" onclick="setMode('NOS')">Nos / Bundles Mode</button>
     </div>
 
-    <div id="nosUnitRow" class="seg-row hidden">
-      <button type="button" class="seg-btn active" id="unitBundle" onclick="setNosUnit('BUNDLES')">Bundles</button>
-      <button type="button" class="seg-btn" id="unitNos" onclick="setNosUnit('NOS')">Nos (Pieces)</button>
-      <button type="button" class="seg-btn active" id="dispMT" onclick="setDisplayWeight('MT')">Show MT</button>
-      <button type="button" class="seg-btn" id="dispKG" onclick="setDisplayWeight('KG')">Show Kg</button>
-    </div>
-
     <div class="seg-row">
       <button type="button" class="seg-btn active" id="gstIncl" onclick="setGstMode('INCL')">Rate Including GST @ 18%</button>
       <button type="button" class="seg-btn" id="gstExcl" onclick="setGstMode('EXCL')">Rate Excluding GST @ 18%</button>
@@ -294,9 +312,9 @@
       <thead>
         <tr>
           <th style="text-align:left;width:16%;">Section</th>
-          <th style="width:26%;" id="qtyColHeader">Qty<br>(MT)</th>
-          <th style="width:28%;">Post-GST<br>Rate</th>
-          <th style="width:30%;">Value<br>(Rs)</th>
+          <th style="width:36%;" id="qtyColHeader">Qty (MT)</th>
+          <th style="width:24%;">Post-GST<br>Rate</th>
+          <th style="width:24%;">Value<br>(Rs)</th>
         </tr>
       </thead>
       <tbody id="itemsBody"></tbody>
@@ -331,7 +349,7 @@
 
     <div id="customPaymentWrap" class="hidden" style="margin-top:10px;">
       <label for="customPayment">Enter Custom Payment Terms</label>
-      <textarea id="customPayment" placeholder="Enter payment terms..."></textarea>
+      <textarea id="customPayment" placeholder="e.g. 7 Days Credit (late payment clause auto-added)"></textarea>
     </div>
 
     <div class="checkbox-row" style="margin-top:12px;">
@@ -363,28 +381,28 @@
 <script>
   // Standard TMT reference conversion table (12m bars)
   const SECTIONS = [
-    { key: '8mm',  label: '8mm',  barsPerBundle: 10, wtPerBarKg: 4.74 },
-    { key: '10mm', label: '10mm', barsPerBundle: 7,  wtPerBarKg: 7.40 },
-    { key: '12mm', label: '12mm', barsPerBundle: 5,  wtPerBarKg: 10.66 },
-    { key: '16mm', label: '16mm', barsPerBundle: 3,  wtPerBarKg: 18.96 },
-    { key: '20mm', label: '20mm', barsPerBundle: 2,  wtPerBarKg: 29.63 },
-    { key: '25mm', label: '25mm', barsPerBundle: 1,  wtPerBarKg: 46.30 },
-    { key: '32mm', label: '32mm', barsPerBundle: 1,  wtPerBarKg: 75.85 },
-    { key: 'MS Wire', label: 'MS Wire', barsPerBundle: 1, wtPerBarKg: 1 }
+    { key: '8mm',     label: '8mm',     barsPerBundle: 10, wtPerBarKg: 4.74 },
+    { key: '10mm',    label: '10mm',    barsPerBundle: 7,  wtPerBarKg: 7.40 },
+    { key: '12mm',    label: '12mm',    barsPerBundle: 5,  wtPerBarKg: 10.66 },
+    { key: '16mm',    label: '16mm',    barsPerBundle: 3,  wtPerBarKg: 18.96 },
+    { key: '20mm',    label: '20mm',    barsPerBundle: 2,  wtPerBarKg: 29.63 },
+    { key: '25mm',    label: '25mm',    barsPerBundle: 1,  wtPerBarKg: 46.30 },
+    { key: '32mm',    label: '32mm',    barsPerBundle: 1,  wtPerBarKg: 75.85 },
+    { key: 'MS Wire', label: 'MS Wire', barsPerBundle: 1,  wtPerBarKg: 1 }
   ];
 
+  // Store per-row unit selection ('BUNDLES' or 'NOS') and entered values
+  let rowUnits = SECTIONS.map(() => 'BUNDLES');
+
   let state = {
-    quoteType: 'best',      // 'best' | 'revised'
-    mode: 'MT',             // 'MT' | 'NOS'
-    nosUnit: 'BUNDLES',     // 'BUNDLES' | 'NOS'
-    displayWeight: 'MT',    // 'MT' | 'KG'
-    gstMode: 'INCL'         // 'INCL' | 'EXCL'
+    quoteType: 'best',   // 'best' | 'revised'
+    mode: 'MT',          // 'MT' | 'NOS'
+    gstMode: 'INCL'      // 'INCL' | 'EXCL'
   };
 
   function initDates() {
     const today = new Date();
-    const isoToday = toISO(today);
-    document.getElementById('quoteDate').value = isoToday;
+    document.getElementById('quoteDate').value = toISO(today);
     const next = new Date(today);
     next.setDate(next.getDate() + 1);
     document.getElementById('validityDate').value = toISO(next);
@@ -451,26 +469,21 @@
   }
 
   function setMode(m) {
+    if (state.mode === m) return;
+    // Save existing inputs before re-rendering
+    const savedQty = SECTIONS.map((_, idx) => document.getElementById(`qty_${idx}`)?.value || '');
+    const savedRate = SECTIONS.map((_, idx) => document.getElementById(`rate_${idx}`)?.value || '');
+
     state.mode = m;
     document.getElementById('modeMT').classList.toggle('active', m === 'MT');
     document.getElementById('modeNos').classList.toggle('active', m === 'NOS');
-    document.getElementById('nosUnitRow').classList.toggle('hidden', m !== 'NOS');
-    updateQtyHeader();
-    recalc();
-  }
+    document.getElementById('qtyColHeader').textContent = m === 'MT' ? 'Qty (MT)' : 'Qty / Unit';
 
-  function setNosUnit(u) {
-    state.nosUnit = u;
-    document.getElementById('unitBundle').classList.toggle('active', u === 'BUNDLES');
-    document.getElementById('unitNos').classList.toggle('active', u === 'NOS');
-    updateQtyHeader();
-    recalc();
-  }
-
-  function setDisplayWeight(w) {
-    state.displayWeight = w;
-    document.getElementById('dispMT').classList.toggle('active', w === 'MT');
-    document.getElementById('dispKG').classList.toggle('active', w === 'KG');
+    renderTable();
+    SECTIONS.forEach((_, idx) => {
+      document.getElementById(`qty_${idx}`).value = savedQty[idx];
+      document.getElementById(`rate_${idx}`).value = savedRate[idx];
+    });
     recalc();
   }
 
@@ -481,25 +494,41 @@
     recalc();
   }
 
-  function updateQtyHeader() {
-    const hdr = document.getElementById('qtyColHeader');
-    if (state.mode === 'MT') {
-      hdr.innerHTML = 'Qty<br>(MT)';
-    } else {
-      hdr.innerHTML = state.nosUnit === 'BUNDLES' ? 'Qty<br>(Bundles)' : 'Qty<br>(Nos)';
-    }
+  function onRowUnitChange(idx, val) {
+    rowUnits[idx] = val;
+    recalc();
   }
 
   function renderTable() {
     const tbody = document.getElementById('itemsBody');
-    tbody.innerHTML = SECTIONS.map((s, idx) => `
-      <tr>
-        <td style="text-align:left;font-weight:600;">${s.label}</td>
-        <td><input type="number" step="any" min="0" id="qty_${idx}" placeholder="0" oninput="recalc()" /></td>
-        <td><input type="number" step="any" min="0" id="rate_${idx}" placeholder="0" oninput="recalc()" /></td>
-        <td id="val_${idx}" style="font-weight:600;text-align:right;">0</td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = SECTIONS.map((s, idx) => {
+      let qtyControl = `<input type="number" step="any" min="0" id="qty_${idx}" placeholder="0" oninput="recalc()" />`;
+      if (state.mode === 'NOS') {
+        if (s.key === 'MS Wire') {
+          qtyControl = `
+            <div class="qty-cell">
+              <input type="number" step="any" min="0" id="qty_${idx}" placeholder="0" oninput="recalc()" />
+              <span class="wire-tag">Kg</span>
+            </div>`;
+        } else {
+          qtyControl = `
+            <div class="qty-cell">
+              <input type="number" step="any" min="0" id="qty_${idx}" placeholder="0" oninput="recalc()" />
+              <select class="unit-sel" id="unit_${idx}" onchange="onRowUnitChange(${idx}, this.value)">
+                <option value="BUNDLES" ${rowUnits[idx] === 'BUNDLES' ? 'selected' : ''}>Bndls</option>
+                <option value="NOS" ${rowUnits[idx] === 'NOS' ? 'selected' : ''}>Nos</option>
+              </select>
+            </div>`;
+        }
+      }
+      return `
+        <tr>
+          <td style="text-align:left;font-weight:600;">${s.label}</td>
+          <td>${qtyControl}</td>
+          <td><input type="number" step="any" min="0" id="rate_${idx}" placeholder="0" oninput="recalc()" /></td>
+          <td id="val_${idx}" style="font-weight:600;text-align:right;">0</td>
+        </tr>`;
+    }).join('');
   }
 
   function fmtINR(num) {
@@ -521,7 +550,8 @@
       } else if (state.mode === 'MT') {
         mtQty = rawQty;
       } else {
-        const pieces = state.nosUnit === 'BUNDLES' ? rawQty * s.barsPerBundle : rawQty;
+        const unit = rowUnits[idx] || 'BUNDLES';
+        const pieces = unit === 'BUNDLES' ? rawQty * s.barsPerBundle : rawQty;
         mtQty = (pieces * s.wtPerBarKg) / 1000;
       }
 
@@ -547,11 +577,7 @@
 
   function recalc() {
     const { totalMT, totalVal } = getComputedRows();
-    if (state.mode === 'NOS' && state.displayWeight === 'KG') {
-      document.getElementById('totalQtyDisplay').textContent = `Total Qty: ${(totalMT * 1000).toFixed(0)} Kg`;
-    } else {
-      document.getElementById('totalQtyDisplay').textContent = `Total Qty: ${totalMT.toFixed(2)} MT`;
-    }
+    document.getElementById('totalQtyDisplay').textContent = `Total Qty: ${totalMT.toFixed(2)} MT`;
     document.getElementById('totalValDisplay').textContent = `Rs ${fmtINR(totalVal)}`;
   }
 
@@ -634,48 +660,49 @@
     const intro = `With reference to your enquiry, please find below our ${quoteWord} quote for ${material} ${brandName} FE 550D TMT Rebars.`;
     const introLines = doc.splitTextToSize(intro, 182);
     doc.text(introLines, 14, y);
-    y += introLines.length * 5.5 + 3;
+    y += introLines.length * 5.5 + 4;
 
-    // Table
+    // Neat, compact Quotation Table (146mm wide, centered on 210mm A4)
     const { rows, totalMT, totalVal } = getComputedRows();
-    const showKg = state.mode === 'NOS' && state.displayWeight === 'KG';
-    const qtyLabel = showKg ? 'Quantity (Kg)' : 'Quantity (MT)';
-
     const body = rows.map(r => [
       r.section,
       fmtINR(r.rate),
-      showKg ? (r.qtyMT * 1000).toFixed(0) : r.qtyMT.toFixed(2),
+      r.qtyMT.toFixed(2),
       fmtINR(r.value)
     ]);
 
     body.push([
       { content: 'Total', colSpan: 2, styles: { fontStyle: 'bold', halign: 'left' } },
-      { content: showKg ? (totalMT * 1000).toFixed(0) : totalMT.toFixed(2), styles: { fontStyle: 'bold' } },
+      { content: totalMT.toFixed(2), styles: { fontStyle: 'bold' } },
       { content: fmtINR(totalVal), styles: { fontStyle: 'bold' } }
     ]);
 
     doc.autoTable({
       startY: y,
-      head: [['Sections', 'Post-GST\nRate', qtyLabel, 'Value (Rs)']],
+      head: [['Sections', 'Post-GST\nRate', 'Quantity\n(MT)', 'Value (Rs)']],
       body,
       theme: 'grid',
-      margin: { left: 14, right: 14 },
+      tableWidth: 146,
+      margin: { left: 32, right: 32 },
       headStyles: {
         fillColor: [30, 41, 59],
         textColor: [255, 255, 255],
-        fontSize: 10,
+        fontSize: 9.5,
         halign: 'center',
-        valign: 'middle'
+        valign: 'middle',
+        cellPadding: 2.5
       },
       styles: {
-        fontSize: 10,
-        cellPadding: 3,
+        fontSize: 9.5,
+        cellPadding: 2.5,
         halign: 'center',
         textColor: [15, 23, 42]
       },
       columnStyles: {
-        0: { halign: 'left', fontStyle: 'bold' },
-        3: { halign: 'right' }
+        0: { cellWidth: 32, halign: 'left', fontStyle: 'bold' },
+        1: { cellWidth: 36, halign: 'center' },
+        2: { cellWidth: 34, halign: 'center' },
+        3: { cellWidth: 44, halign: 'right' }
       }
     });
 
@@ -695,15 +722,23 @@
       : 'Quoted rate is excluding GST @ 18%.';
 
     const pSel = document.getElementById('paymentTerms').value;
+    const lateClause = 'A late payment charges of 18% per annum will be charged if payment is delayed beyond the mentioned days.';
     let paymentSentence = '';
+
     if (pSel === '100% Advance Payment' || pSel === 'Payment on Delivery') {
       paymentSentence = `Payment: ${pSel}.`;
     } else if (pSel === 'CUSTOM') {
-      const cp = (document.getElementById('customPayment').value || '').trim();
-      paymentSentence = `Payment: ${cp}`;
+      let cp = (document.getElementById('customPayment').value || '').trim().replace(/\.+$/, '');
+      if (/\bcredit\b/i.test(cp)) {
+        const hasPdc = /\bpdc\b/i.test(cp);
+        const hasLate = /late payment/i.test(cp);
+        paymentSentence = `Payment: ${cp}${hasPdc ? '' : ' against PDC'}.${hasLate ? '' : ' ' + lateClause}`;
+      } else {
+        paymentSentence = `Payment: ${cp}${cp ? '.' : ''}`;
+      }
     } else {
       const days = pSel.split(' ')[0];
-      paymentSentence = `Payment: ${days} Days Credit against PDC. A late payment charges of 18% per annum will be charged if payment is delayed beyond the mentioned days.`;
+      paymentSentence = `Payment: ${days} Days Credit against PDC. ${lateClause}`;
     }
 
     const creditNoteOn = document.getElementById('includeCreditNote').checked;
@@ -733,7 +768,7 @@
     doc.setFont('helvetica', 'bold');
     doc.text('Kallatra Core LLP', 14, y);
 
-    // Account Details Table
+    // Compact Bank Account Details Table (92mm wide)
     y += 8;
     doc.autoTable({
       startY: y,
@@ -745,13 +780,23 @@
         ['Account', '50200106403017']
       ],
       theme: 'grid',
-      margin: { left: 14, right: 90 },
-      styles: { fontSize: 9, cellPadding: 2.2, textColor: [15, 23, 42] },
+      tableWidth: 92,
+      margin: { left: 14 },
+      styles: { fontSize: 9, cellPadding: 2, textColor: [15, 23, 42] },
       columnStyles: {
-        0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 34 },
-        1: { cellWidth: 72 }
+        0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 32 },
+        1: { cellWidth: 60 }
       }
     });
+
+    // Footer
+    doc.setDrawColor(180);
+    doc.setLineWidth(0.3);
+    doc.line(14, 281, 196, 281);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Mob ¦ 9544916060, Idamoola Road, Kadungaloor, Ernakulam', 105, 287, { align: 'center' });
 
     const safeCustomer = customer.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
     const safeRef = refStr.replace(/[\/\s]+/g, '-');
@@ -762,14 +807,29 @@
 
   async function handlePdfAction(action) {
     const { doc, filename } = await buildPdf();
+    const isCapacitor = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
 
     if (action === 'download') {
+      if (isCapacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+        try {
+          const base64 = doc.output('datauristring').split(',')[1];
+          await window.Capacitor.Plugins.Filesystem.writeFile({
+            path: filename,
+            data: base64,
+            directory: 'DOCUMENTS'
+          });
+          alert(`PDF saved to Documents:\n${filename}`);
+          return;
+        } catch (err) {
+          alert('Download failed: ' + err.message);
+          return;
+        }
+      }
       doc.save(filename);
       return;
     }
 
     // Share PDF (Capacitor Native first, Web Share API fallback)
-    const isCapacitor = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
     if (isCapacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem && window.Capacitor.Plugins.Share) {
       try {
         const base64 = doc.output('datauristring').split(',')[1];
@@ -790,7 +850,6 @@
       }
     }
 
-    // Browser fallback
     const blob = doc.output('blob');
     const file = new File([blob], filename, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
