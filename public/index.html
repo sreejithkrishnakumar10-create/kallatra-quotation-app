@@ -144,7 +144,7 @@
     td input {
       padding: 6px 5px;
       font-size: 13px;
-      text-align: right;
+      text-align: center;
     }
     .qty-cell {
       display: flex;
@@ -171,15 +171,26 @@
       flex-shrink: 0;
       text-align: center;
     }
-    .total-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .summary-box {
       margin-top: 10px;
       padding-top: 10px;
       border-top: 2px solid var(--primary);
-      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .summary-row.total {
+      font-size: 15px;
       font-weight: 700;
+      margin-top: 2px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
     }
     .checkbox-row {
       display: flex;
@@ -311,18 +322,28 @@
     <table>
       <thead>
         <tr>
-          <th style="text-align:left;width:16%;">Section</th>
+          <th style="width:16%;">Section</th>
           <th style="width:36%;" id="qtyColHeader">Qty (MT)</th>
-          <th style="width:24%;">Post-GST<br>Rate</th>
+          <th style="width:24%;" id="rateColHeader">Post-GST<br>Rate</th>
           <th style="width:24%;">Value<br>(Rs)</th>
         </tr>
       </thead>
       <tbody id="itemsBody"></tbody>
     </table>
 
-    <div class="total-bar">
-      <span id="totalQtyDisplay">Total Qty: 0.00 MT</span>
-      <span id="totalValDisplay">Rs 0</span>
+    <div class="summary-box">
+      <div class="summary-row hidden" id="subTotalRow">
+        <span>Sub-Total</span>
+        <span id="subTotalDisplay">Rs 0</span>
+      </div>
+      <div class="summary-row hidden" id="gstRow">
+        <span>GST @ 18%</span>
+        <span id="gstDisplay">Rs 0</span>
+      </div>
+      <div class="summary-row total">
+        <span id="totalQtyDisplay">Total Qty: 0.00 MT</span>
+        <span id="totalValDisplay">Rs 0</span>
+      </div>
     </div>
   </div>
 
@@ -490,6 +511,9 @@
     state.gstMode = g;
     document.getElementById('gstIncl').classList.toggle('active', g === 'INCL');
     document.getElementById('gstExcl').classList.toggle('active', g === 'EXCL');
+    document.getElementById('rateColHeader').innerHTML = g === 'INCL' ? 'Post-GST<br>Rate' : 'Pre-GST<br>Rate';
+    document.getElementById('subTotalRow').classList.toggle('hidden', g !== 'EXCL');
+    document.getElementById('gstRow').classList.toggle('hidden', g !== 'EXCL');
     recalc();
   }
 
@@ -522,10 +546,10 @@
       }
       return `
         <tr>
-          <td style="text-align:left;font-weight:600;">${s.label}</td>
+          <td style="font-weight:600;">${s.label}</td>
           <td>${qtyControl}</td>
           <td><input type="number" step="any" min="0" id="rate_${idx}" placeholder="0" oninput="recalc()" /></td>
-          <td id="val_${idx}" style="font-weight:600;text-align:right;">0</td>
+          <td id="val_${idx}" style="font-weight:600;">0</td>
         </tr>`;
     }).join('');
   }
@@ -537,7 +561,7 @@
   function getComputedRows() {
     const rows = [];
     let totalMT = 0;
-    let totalVal = 0;
+    let subTotal = 0;
 
     SECTIONS.forEach((s, idx) => {
       const rawQty = parseFloat(document.getElementById(`qty_${idx}`).value) || 0;
@@ -554,30 +578,33 @@
         mtQty = (pieces * s.wtPerBarKg) / 1000;
       }
 
-      const effectiveRate = state.gstMode === 'INCL' ? rawRate : rawRate * 1.18;
-      const val = mtQty * effectiveRate;
-
+      const val = mtQty * rawRate;
       document.getElementById(`val_${idx}`).textContent = val > 0 ? fmtINR(val) : '0';
 
       if (rawQty > 0) {
         totalMT += mtQty;
-        totalVal += val;
+        subTotal += val;
         rows.push({
           section: s.label,
-          rate: effectiveRate,
+          rate: rawRate,
           qtyMT: mtQty,
           value: val
         });
       }
     });
 
-    return { rows, totalMT, totalVal };
+    const gstAmount = state.gstMode === 'EXCL' ? subTotal * 0.18 : 0;
+    const grandTotal = subTotal + gstAmount;
+
+    return { rows, totalMT, subTotal, gstAmount, grandTotal };
   }
 
   function recalc() {
-    const { totalMT, totalVal } = getComputedRows();
+    const { totalMT, subTotal, gstAmount, grandTotal } = getComputedRows();
+    document.getElementById('subTotalDisplay').textContent = `Rs ${fmtINR(subTotal)}`;
+    document.getElementById('gstDisplay').textContent = `Rs ${fmtINR(gstAmount)}`;
     document.getElementById('totalQtyDisplay').textContent = `Total Qty: ${totalMT.toFixed(2)} MT`;
-    document.getElementById('totalValDisplay').textContent = `Rs ${fmtINR(totalVal)}`;
+    document.getElementById('totalValDisplay').textContent = `Rs ${fmtINR(grandTotal)}`;
   }
 
   function loadImageDataUrl(src) {
@@ -597,7 +624,6 @@
     });
   }
 
-  // Helper to render inline mixed normal/bold text segments with word wrapping
   function drawRichParagraph(doc, segments, x, startY, maxWidth, lineHeight) {
     const words = [];
     segments.forEach(seg => {
@@ -628,7 +654,6 @@
       const wWidth = doc.getTextWidth(w.text);
       if (line.length === 0 && /^\s+$/.test(w.text)) return;
       if (lineW + wWidth > maxWidth && !/^\s+$/.test(w.text)) {
-        // Trim trailing whitespace on line before wrapping
         while (line.length && /^\s+$/.test(line[line.length - 1].text)) {
           line.pop();
         }
@@ -654,7 +679,6 @@
     const material = document.getElementById('materialType').value;
     const brandSel = document.getElementById('brandSelect').value;
 
-    // Mention "Jindal Panther" when Panther is selected
     const brandName = brandSel === 'Panther'
       ? 'Jindal Panther'
       : brandSel === 'Others'
@@ -663,7 +687,7 @@
 
     const site = (document.getElementById('siteLocation').value || 'your site location').trim();
 
-    // Bigger Kallatra Core LLP Logo to match Panther logo visually
+    // Bigger Kallatra Core LLP Logo to match Panther logo
     const kallatraLogo = await loadImageDataUrl('kallatra-logo.png');
     if (kallatraLogo) {
       doc.addImage(kallatraLogo, 'PNG', 14, 9, 86, 22);
@@ -701,7 +725,7 @@
     doc.setFont('helvetica', 'normal');
     doc.text(qDate, 196, y, { align: 'right' });
 
-    // Salutation & Intro (with Bold Material Type & Brand Name)
+    // Salutation & Intro
     y += 10;
     doc.text('Dear Sir,', 14, y);
 
@@ -713,8 +737,11 @@
       { text: ' FE 550D TMT Rebars.', bold: false }
     ], 14, y, 182, 5.5) + 3;
 
-    // Neat, compact Quotation Table (146mm wide, centered on 210mm A4)
-    const { rows, totalMT, totalVal } = getComputedRows();
+    // Auto-fitting, compact, fully center-aligned Quotation Table
+    const { rows, totalMT, subTotal, gstAmount, grandTotal } = getComputedRows();
+    const isExcl = state.gstMode === 'EXCL';
+    const rateHeader = isExcl ? 'Pre-GST\nRate' : 'Post-GST\nRate';
+
     const body = rows.map(r => [
       r.section,
       fmtINR(r.rate),
@@ -722,38 +749,55 @@
       fmtINR(r.value)
     ]);
 
-    body.push([
-      { content: 'Total', colSpan: 2, styles: { fontStyle: 'bold', halign: 'left' } },
-      { content: totalMT.toFixed(2), styles: { fontStyle: 'bold' } },
-      { content: fmtINR(totalVal), styles: { fontStyle: 'bold' } }
-    ]);
+    if (isExcl) {
+      body.push([
+        { content: 'Sub-Total', colSpan: 3, styles: { fontStyle: 'bold', halign: 'center' } },
+        { content: fmtINR(subTotal), styles: { fontStyle: 'bold', halign: 'center' } }
+      ]);
+      body.push([
+        { content: 'GST @ 18%', colSpan: 3, styles: { fontStyle: 'bold', halign: 'center' } },
+        { content: fmtINR(gstAmount), styles: { fontStyle: 'bold', halign: 'center' } }
+      ]);
+      body.push([
+        { content: 'Total', colSpan: 2, styles: { fontStyle: 'bold', fontSize: 11, halign: 'center', fillColor: [241, 245, 249] } },
+        { content: totalMT.toFixed(2), styles: { fontStyle: 'bold', fontSize: 11, halign: 'center', fillColor: [241, 245, 249] } },
+        { content: fmtINR(grandTotal), styles: { fontStyle: 'bold', fontSize: 11, halign: 'center', fillColor: [241, 245, 249] } }
+      ]);
+    } else {
+      body.push([
+        { content: 'Total', colSpan: 2, styles: { fontStyle: 'bold', fontSize: 11, halign: 'center', fillColor: [241, 245, 249] } },
+        { content: totalMT.toFixed(2), styles: { fontStyle: 'bold', fontSize: 11, halign: 'center', fillColor: [241, 245, 249] } },
+        { content: fmtINR(grandTotal), styles: { fontStyle: 'bold', fontSize: 11, halign: 'center', fillColor: [241, 245, 249] } }
+      ]);
+    }
 
     doc.autoTable({
       startY: y,
-      head: [['Sections', 'Post-GST\nRate', 'Quantity\n(MT)', 'Value (Rs)']],
+      head: [['Sections', rateHeader, 'Quantity\n(MT)', 'Value (Rs)']],
       body,
       theme: 'grid',
-      tableWidth: 146,
-      margin: { left: 32, right: 32 },
+      tableWidth: 'wrap',
+      margin: { left: 48, right: 14 },
       headStyles: {
         fillColor: [30, 41, 59],
         textColor: [255, 255, 255],
         fontSize: 9.5,
         halign: 'center',
         valign: 'middle',
-        cellPadding: 2.5
+        cellPadding: { top: 2.5, bottom: 2.5, left: 6, right: 6 }
       },
       styles: {
         fontSize: 9.5,
-        cellPadding: 2.5,
+        cellPadding: { top: 2.2, bottom: 2.2, left: 6, right: 6 },
         halign: 'center',
+        valign: 'middle',
         textColor: [15, 23, 42]
       },
       columnStyles: {
-        0: { cellWidth: 32, halign: 'left', fontStyle: 'bold' },
-        1: { cellWidth: 36, halign: 'center' },
-        2: { cellWidth: 34, halign: 'center' },
-        3: { cellWidth: 44, halign: 'right' }
+        0: { halign: 'center', fontStyle: 'bold' },
+        1: { halign: 'center' },
+        2: { halign: 'center' },
+        3: { halign: 'center' }
       }
     });
 
@@ -821,7 +865,7 @@
     doc.setFont('helvetica', 'bold');
     doc.text('Kallatra Core LLP', 14, y);
 
-    // Compact Bank Account Details Table (92mm wide)
+    // Compact Bank Account Details Table
     y += 8;
     doc.autoTable({
       startY: y,
@@ -833,12 +877,12 @@
         ['Account', '50200106403017']
       ],
       theme: 'grid',
-      tableWidth: 92,
+      tableWidth: 'wrap',
       margin: { left: 14 },
-      styles: { fontSize: 9, cellPadding: 2, textColor: [15, 23, 42] },
+      styles: { fontSize: 9, cellPadding: { top: 2, bottom: 2, left: 4, right: 6 }, textColor: [15, 23, 42] },
       columnStyles: {
-        0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 32 },
-        1: { cellWidth: 60 }
+        0: { fontStyle: 'bold', fillColor: [248, 250, 252] },
+        1: {}
       }
     });
 
