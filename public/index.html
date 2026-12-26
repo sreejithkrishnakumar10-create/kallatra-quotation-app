@@ -391,7 +391,7 @@
     { key: 'MS Wire', label: 'MS Wire', barsPerBundle: 1,  wtPerBarKg: 1 }
   ];
 
-  // Store per-row unit selection ('BUNDLES' or 'NOS') and entered values
+  // Store per-row unit selection ('BUNDLES' or 'NOS')
   let rowUnits = SECTIONS.map(() => 'BUNDLES');
 
   let state = {
@@ -470,7 +470,6 @@
 
   function setMode(m) {
     if (state.mode === m) return;
-    // Save existing inputs before re-rendering
     const savedQty = SECTIONS.map((_, idx) => document.getElementById(`qty_${idx}`)?.value || '');
     const savedRate = SECTIONS.map((_, idx) => document.getElementById(`rate_${idx}`)?.value || '');
 
@@ -598,6 +597,52 @@
     });
   }
 
+  // Helper to render inline mixed normal/bold text segments with word wrapping
+  function drawRichParagraph(doc, segments, x, startY, maxWidth, lineHeight) {
+    const words = [];
+    segments.forEach(seg => {
+      const parts = seg.text.split(/(\s+)/);
+      parts.forEach(p => {
+        if (p !== '') words.push({ text: p, bold: !!seg.bold });
+      });
+    });
+
+    let line = [];
+    let lineW = 0;
+    let y = startY;
+
+    const flushLine = () => {
+      let cx = x;
+      line.forEach(w => {
+        doc.setFont('helvetica', w.bold ? 'bold' : 'normal');
+        doc.text(w.text, cx, y);
+        cx += w.w;
+      });
+      y += lineHeight;
+      line = [];
+      lineW = 0;
+    };
+
+    words.forEach(w => {
+      doc.setFont('helvetica', w.bold ? 'bold' : 'normal');
+      const wWidth = doc.getTextWidth(w.text);
+      if (line.length === 0 && /^\s+$/.test(w.text)) return;
+      if (lineW + wWidth > maxWidth && !/^\s+$/.test(w.text)) {
+        // Trim trailing whitespace on line before wrapping
+        while (line.length && /^\s+$/.test(line[line.length - 1].text)) {
+          line.pop();
+        }
+        flushLine();
+        if (/^\s+$/.test(w.text)) return;
+      }
+      line.push({ text: w.text, bold: w.bold, w: wWidth });
+      lineW += wWidth;
+    });
+
+    if (line.length) flushLine();
+    return y;
+  }
+
   async function buildPdf() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -608,28 +653,33 @@
     const vDate = formatLongDate(document.getElementById('validityDate').value);
     const material = document.getElementById('materialType').value;
     const brandSel = document.getElementById('brandSelect').value;
-    const brandName = brandSel === 'Others'
-      ? (document.getElementById('customBrand').value || 'Other Brand').trim()
-      : brandSel;
+
+    // Mention "Jindal Panther" when Panther is selected
+    const brandName = brandSel === 'Panther'
+      ? 'Jindal Panther'
+      : brandSel === 'Others'
+        ? (document.getElementById('customBrand').value || 'Other Brand').trim()
+        : brandSel;
+
     const site = (document.getElementById('siteLocation').value || 'your site location').trim();
 
-    // Logos
+    // Bigger Kallatra Core LLP Logo to match Panther logo visually
     const kallatraLogo = await loadImageDataUrl('kallatra-logo.png');
     if (kallatraLogo) {
-      doc.addImage(kallatraLogo, 'PNG', 14, 10, 62, 16);
+      doc.addImage(kallatraLogo, 'PNG', 14, 9, 86, 22);
     } else {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
-      doc.text('KALLATRA CORE LLP', 14, 18);
+      doc.setFontSize(18);
+      doc.text('KALLATRA CORE LLP', 14, 20);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.text('LLP IN - ACF-7779', 14, 23);
+      doc.setFontSize(10);
+      doc.text('LLP IN - ACF-7779', 14, 26);
     }
 
     if (brandSel === 'Panther') {
       const pantherLogo = await loadImageDataUrl('panther-logo.png');
       if (pantherLogo) {
-        doc.addImage(pantherLogo, 'PNG', 156, 8, 40, 26);
+        doc.addImage(pantherLogo, 'PNG', 156, 7, 40, 26);
       }
     }
 
@@ -651,16 +701,17 @@
     doc.setFont('helvetica', 'normal');
     doc.text(qDate, 196, y, { align: 'right' });
 
-    // Salutation & Intro
+    // Salutation & Intro (with Bold Material Type & Brand Name)
     y += 10;
     doc.text('Dear Sir,', 14, y);
 
     y += 7;
     const quoteWord = state.quoteType === 'revised' ? 'revised' : 'best';
-    const intro = `With reference to your enquiry, please find below our ${quoteWord} quote for ${material} ${brandName} FE 550D TMT Rebars.`;
-    const introLines = doc.splitTextToSize(intro, 182);
-    doc.text(introLines, 14, y);
-    y += introLines.length * 5.5 + 4;
+    y = drawRichParagraph(doc, [
+      { text: `With reference to your enquiry, please find below our ${quoteWord} quote for `, bold: false },
+      { text: `${material} ${brandName}`, bold: true },
+      { text: ' FE 550D TMT Rebars.', bold: false }
+    ], 14, y, 182, 5.5) + 3;
 
     // Neat, compact Quotation Table (146mm wide, centered on 210mm A4)
     const { rows, totalMT, totalVal } = getComputedRows();
@@ -748,20 +799,22 @@
     }
 
     const terms = [
-      `1. The scope of our delivery is upto transportation to ${site}. Any unloading charges, mari kooly, extra cost at your site is beyond our scope and is to be borne by you. If any damage occurs to vehicle inside your premises due to your carelessness, cost of damage will be borne by you and if any halting, charge will be Rs.3,000/day.`,
-      `2. ${gstSentence}`,
-      `3. In the case of Steels, accepted tolerance limit of weight of consignment between different weighbridges is 0.5% and a positive or negative deviation within this range will not be treated as surplus or shortage.`,
-      `4. ${paymentSentence}`,
-      `5. Validity: This quotation is valid until ${vDate}.`
+      { text: `1. The scope of our delivery is upto transportation to ${site}. Any unloading charges, mari kooly, extra cost at your site is beyond our scope and is to be borne by you. If any damage occurs to vehicle inside your premises due to your carelessness, cost of damage will be borne by you and if any halting, charge will be Rs.3,000/day.`, bold: false },
+      { text: `2. ${gstSentence}`, bold: false },
+      { text: `3. In the case of Steels, accepted tolerance limit of weight of consignment between different weighbridges is 0.5% and a positive or negative deviation within this range will not be treated as surplus or shortage.`, bold: false },
+      { text: `4. ${paymentSentence}`, bold: true },
+      { text: `5. Validity: This quotation is valid until ${vDate}.`, bold: false }
     ];
 
     terms.forEach(t => {
-      const lines = doc.splitTextToSize(t, 182);
+      doc.setFont('helvetica', t.bold ? 'bold' : 'normal');
+      const lines = doc.splitTextToSize(t.text, 182);
       doc.text(lines, 14, y);
       y += lines.length * 4.5 + 2;
     });
 
     // Sign-off
+    doc.setFont('helvetica', 'normal');
     y += 4;
     doc.text('Your Faithfully,', 14, y);
     y += 5;
