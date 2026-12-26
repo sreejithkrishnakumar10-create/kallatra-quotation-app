@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kallatra Core LLP — Quotation</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1e293b;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --wa: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    header span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--primary);
+      margin: 0 0 12px 0;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    .seg-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .seg-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .ref-preview {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    th {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    td input {
+      padding: 6px 6px;
+      font-size: 13px;
+      text-align: right;
+    }
+    .total-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 2px solid var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .checkbox-row input { width: auto; }
+    .checkbox-row label { margin: 0; color: var(--text); font-weight: 600; }
+    .hidden { display: none !important; }
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      gap: 10px;
+      z-index: 30;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-dl { background: var(--primary); color: #ffffff; }
+    .btn-wa { background: var(--wa); color: #ffffff; }
+    .bank-box {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Kallatra Core LLP</h1>
+    <span>Quotation PDF Generator</span>
+  </div>
+  <span id="headerRefBadge">KC-Q/—/2026-27</span>
+</header>
+
+<div class="container">
+
+  <!-- 1. Quote Header -->
+  <div class="card">
+    <h2 class="card-title">Quotation Details</h2>
+    <div class="seg-row">
+      <button type="button" class="seg-btn active" id="btnBest" onclick="setQuoteType('best')">1st (Best) Quotation</button>
+      <button type="button" class="seg-btn" id="btnRev" onclick="setQuoteType('revised')">Revised Quotation</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label for="customerName">Customer Name</label>
+        <input type="text" id="customerName" placeholder="e.g. M/s Aurex Builders" />
+      </div>
+      <div>
+        <label for="refNumber">Ref Number (Digits only)</label>
+        <input type="text" id="refNumber" placeholder="e.g. 368" oninput="updateRefPreview()" />
+        <div class="ref-preview" id="refPreview">Ref: KC-Q/   /2026-27</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:10px;">
+      <div>
+        <label for="quoteDate">Quotation Date</label>
+        <input type="date" id="quoteDate" onchange="onQuoteDateChange()" />
+      </div>
+      <div>
+        <label for="validityDate">Validity Date (Default: Next Day)</label>
+        <input type="date" id="validityDate" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Material & Brand -->
+  <div class="card">
+    <h2 class="card-title">Material & Brand</h2>
+    <div class="grid-2">
+      <div>
+        <label for="materialType">Material Type</label>
+        <select id="materialType">
+          <option value="Bend">Bend</option>
+          <option value="Straight">Straight</option>
+        </select>
+      </div>
+      <div>
+        <label for="brandSelect">Brand</label>
+        <select id="brandSelect" onchange="onBrandChange()">
+          <option value="Panther">Panther</option>
+          <option value="Rashmi">Rashmi</option>
+          <option value="Others">Others</option>
+        </select>
+      </div>
+    </div>
+    <div id="customBrandWrap" class="hidden" style="margin-top:10px;">
+      <label for="customBrand">Enter Custom Brand Name</label>
+      <input type="text" id="customBrand" placeholder="e.g. Sail / Vizag / TATA" />
+    </div>
+  </div>
+
+  <!-- 3. Qty & Rate Table -->
+  <div class="card">
+    <h2 class="card-title">Quantity & Rate</h2>
+
+    <div class="seg-row">
+      <button type="button" class="seg-btn active" id="modeMT" onclick="setMode('MT')">MT Mode</button>
+      <button type="button" class="seg-btn" id="modeNos" onclick="setMode('NOS')">Nos / Bundles Mode</button>
+    </div>
+
+    <div id="nosUnitRow" class="seg-row hidden">
+      <button type="button" class="seg-btn active" id="unitBundle" onclick="setNosUnit('BUNDLES')">Bundles</button>
+      <button type="button" class="seg-btn" id="unitNos" onclick="setNosUnit('NOS')">Nos (Pieces)</button>
+      <button type="button" class="seg-btn active" id="dispMT" onclick="setDisplayWeight('MT')">Show MT</button>
+      <button type="button" class="seg-btn" id="dispKG" onclick="setDisplayWeight('KG')">Show Kg</button>
+    </div>
+
+    <div class="seg-row">
+      <button type="button" class="seg-btn active" id="gstIncl" onclick="setGstMode('INCL')">Rate Including GST @ 18%</button>
+      <button type="button" class="seg-btn" id="gstExcl" onclick="setGstMode('EXCL')">Rate Excluding GST @ 18%</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:left;width:16%;">Section</th>
+          <th style="width:26%;" id="qtyColHeader">Qty<br>(MT)</th>
+          <th style="width:28%;">Post-GST<br>Rate</th>
+          <th style="width:30%;">Value<br>(Rs)</th>
+        </tr>
+      </thead>
+      <tbody id="itemsBody"></tbody>
+    </table>
+
+    <div class="total-bar">
+      <span id="totalQtyDisplay">Total Qty: 0.00 MT</span>
+      <span id="totalValDisplay">Rs 0</span>
+    </div>
+  </div>
+
+  <!-- 4. Terms & Conditions -->
+  <div class="card">
+    <h2 class="card-title">Terms & Conditions</h2>
+
+    <div>
+      <label for="siteLocation">Site Location</label>
+      <input type="text" id="siteLocation" placeholder="e.g. Kakkanad, Ernakulam" />
+    </div>
+
+    <div style="margin-top:10px;">
+      <label for="paymentTerms">Payment Terms</label>
+      <select id="paymentTerms" onchange="onPaymentChange()">
+        <option value="100% Advance Payment">100% Advance Payment</option>
+        <option value="Payment on Delivery">Payment on Delivery</option>
+        <option value="15 Days Credit">15 Days Credit</option>
+        <option value="30 Days Credit">30 Days Credit</option>
+        <option value="45 Days Credit" selected>45 Days Credit</option>
+        <option value="CUSTOM">Custom Terms</option>
+      </select>
+    </div>
+
+    <div id="customPaymentWrap" class="hidden" style="margin-top:10px;">
+      <label for="customPayment">Enter Custom Payment Terms</label>
+      <textarea id="customPayment" placeholder="Enter payment terms..."></textarea>
+    </div>
+
+    <div class="checkbox-row" style="margin-top:12px;">
+      <input type="checkbox" id="includeCreditNote" onchange="onCreditNoteToggle()" />
+      <label for="includeCreditNote">Include Credit Note Terms</label>
+    </div>
+    <div id="creditNoteWrap" class="hidden">
+      <textarea id="creditNoteText" placeholder="e.g. A credit note of Rs.500/MT will be issued if payment is cleared within 30 Days."></textarea>
+    </div>
+  </div>
+
+  <!-- 5. Bank Account Details (Fixed) -->
+  <div class="card">
+    <h2 class="card-title">Bank Account Details (Fixed in PDF)</h2>
+    <div class="bank-box">
+      <strong>Account Name:</strong> Kallatra Core LLP<br>
+      <strong>Bank:</strong> HDFC Bank &nbsp;|&nbsp; <strong>Branch:</strong> Aluva<br>
+      <strong>IFSC:</strong> HDFC0000310 &nbsp;|&nbsp; <strong>Account:</strong> 50200106403017
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-bar">
+  <button type="button" class="btn btn-dl" onclick="handlePdfAction('download')">Download PDF</button>
+  <button type="button" class="btn btn-wa" onclick="handlePdfAction('share')">Share PDF to WhatsApp</button>
+</div>
+
+<script>
+  // Standard TMT reference conversion table (12m bars)
+  const SECTIONS = [
+    { key: '8mm',  label: '8mm',  barsPerBundle: 10, wtPerBarKg: 4.74 },
+    { key: '10mm', label: '10mm', barsPerBundle: 7,  wtPerBarKg: 7.40 },
+    { key: '12mm', label: '12mm', barsPerBundle: 5,  wtPerBarKg: 10.66 },
+    { key: '16mm', label: '16mm', barsPerBundle: 3,  wtPerBarKg: 18.96 },
+    { key: '20mm', label: '20mm', barsPerBundle: 2,  wtPerBarKg: 29.63 },
+    { key: '25mm', label: '25mm', barsPerBundle: 1,  wtPerBarKg: 46.30 },
+    { key: '32mm', label: '32mm', barsPerBundle: 1,  wtPerBarKg: 75.85 },
+    { key: 'MS Wire', label: 'MS Wire', barsPerBundle: 1, wtPerBarKg: 1 }
+  ];
+
+  let state = {
+    quoteType: 'best',      // 'best' | 'revised'
+    mode: 'MT',             // 'MT' | 'NOS'
+    nosUnit: 'BUNDLES',     // 'BUNDLES' | 'NOS'
+    displayWeight: 'MT',    // 'MT' | 'KG'
+    gstMode: 'INCL'         // 'INCL' | 'EXCL'
+  };
+
+  function initDates() {
+    const today = new Date();
+    const isoToday = toISO(today);
+    document.getElementById('quoteDate').value = isoToday;
+    const next = new Date(today);
+    next.setDate(next.getDate() + 1);
+    document.getElementById('validityDate').value = toISO(next);
+  }
+
+  function toISO(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function formatLongDate(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const suffix = (n) => {
+      if (n > 3 && n < 21) return 'th';
+      switch (n % 10) { case 1: return 'st'; case 2: return 'nd'; case 3: return 'rd'; default: return 'th'; }
+    };
+    return `${d}${suffix(d)} ${months[m - 1]} ${y}`;
+  }
+
+  function onQuoteDateChange() {
+    const val = document.getElementById('quoteDate').value;
+    if (!val) return;
+    const [y, m, d] = val.split('-').map(Number);
+    const next = new Date(y, m - 1, d + 1);
+    document.getElementById('validityDate').value = toISO(next);
+  }
+
+  function setQuoteType(t) {
+    state.quoteType = t;
+    document.getElementById('btnBest').classList.toggle('active', t === 'best');
+    document.getElementById('btnRev').classList.toggle('active', t === 'revised');
+    updateRefPreview();
+  }
+
+  function getRefString() {
+    const num = (document.getElementById('refNumber').value || '').trim();
+    const prefix = state.quoteType === 'revised' ? 'Rev ' : '';
+    return `${prefix}KC-Q/${num || '   '}/2026-27`;
+  }
+
+  function updateRefPreview() {
+    const ref = getRefString();
+    document.getElementById('refPreview').textContent = `Ref: ${ref}`;
+    document.getElementById('headerRefBadge').textContent = ref;
+  }
+
+  function onBrandChange() {
+    const b = document.getElementById('brandSelect').value;
+    document.getElementById('customBrandWrap').classList.toggle('hidden', b !== 'Others');
+  }
+
+  function onPaymentChange() {
+    const p = document.getElementById('paymentTerms').value;
+    document.getElementById('customPaymentWrap').classList.toggle('hidden', p !== 'CUSTOM');
+  }
+
+  function onCreditNoteToggle() {
+    const on = document.getElementById('includeCreditNote').checked;
+    document.getElementById('creditNoteWrap').classList.toggle('hidden', !on);
+  }
+
+  function setMode(m) {
+    state.mode = m;
+    document.getElementById('modeMT').classList.toggle('active', m === 'MT');
+    document.getElementById('modeNos').classList.toggle('active', m === 'NOS');
+    document.getElementById('nosUnitRow').classList.toggle('hidden', m !== 'NOS');
+    updateQtyHeader();
+    recalc();
+  }
+
+  function setNosUnit(u) {
+    state.nosUnit = u;
+    document.getElementById('unitBundle').classList.toggle('active', u === 'BUNDLES');
+    document.getElementById('unitNos').classList.toggle('active', u === 'NOS');
+    updateQtyHeader();
+    recalc();
+  }
+
+  function setDisplayWeight(w) {
+    state.displayWeight = w;
+    document.getElementById('dispMT').classList.toggle('active', w === 'MT');
+    document.getElementById('dispKG').classList.toggle('active', w === 'KG');
+    recalc();
+  }
+
+  function setGstMode(g) {
+    state.gstMode = g;
+    document.getElementById('gstIncl').classList.toggle('active', g === 'INCL');
+    document.getElementById('gstExcl').classList.toggle('active', g === 'EXCL');
+    recalc();
+  }
+
+  function updateQtyHeader() {
+    const hdr = document.getElementById('qtyColHeader');
+    if (state.mode === 'MT') {
+      hdr.innerHTML = 'Qty<br>(MT)';
+    } else {
+      hdr.innerHTML = state.nosUnit === 'BUNDLES' ? 'Qty<br>(Bundles)' : 'Qty<br>(Nos)';
+    }
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('itemsBody');
+    tbody.innerHTML = SECTIONS.map((s, idx) => `
+      <tr>
+        <td style="text-align:left;font-weight:600;">${s.label}</td>
+        <td><input type="number" step="any" min="0" id="qty_${idx}" placeholder="0" oninput="recalc()" /></td>
+        <td><input type="number" step="any" min="0" id="rate_${idx}" placeholder="0" oninput="recalc()" /></td>
+        <td id="val_${idx}" style="font-weight:600;text-align:right;">0</td>
+      </tr>
+    `).join('');
+  }
+
+  function fmtINR(num) {
+    return Math.round(num).toLocaleString('en-IN');
+  }
+
+  function getComputedRows() {
+    const rows = [];
+    let totalMT = 0;
+    let totalVal = 0;
+
+    SECTIONS.forEach((s, idx) => {
+      const rawQty = parseFloat(document.getElementById(`qty_${idx}`).value) || 0;
+      const rawRate = parseFloat(document.getElementById(`rate_${idx}`).value) || 0;
+      let mtQty = 0;
+
+      if (s.key === 'MS Wire') {
+        mtQty = state.mode === 'MT' ? rawQty : (rawQty / 1000);
+      } else if (state.mode === 'MT') {
+        mtQty = rawQty;
+      } else {
+        const pieces = state.nosUnit === 'BUNDLES' ? rawQty * s.barsPerBundle : rawQty;
+        mtQty = (pieces * s.wtPerBarKg) / 1000;
+      }
+
+      const effectiveRate = state.gstMode === 'INCL' ? rawRate : rawRate * 1.18;
+      const val = mtQty * effectiveRate;
+
+      document.getElementById(`val_${idx}`).textContent = val > 0 ? fmtINR(val) : '0';
+
+      if (rawQty > 0) {
+        totalMT += mtQty;
+        totalVal += val;
+        rows.push({
+          section: s.label,
+          rate: effectiveRate,
+          qtyMT: mtQty,
+          value: val
+        });
+      }
+    });
+
+    return { rows, totalMT, totalVal };
+  }
+
+  function recalc() {
+    const { totalMT, totalVal } = getComputedRows();
+    if (state.mode === 'NOS' && state.displayWeight === 'KG') {
+      document.getElementById('totalQtyDisplay').textContent = `Total Qty: ${(totalMT * 1000).toFixed(0)} Kg`;
+    } else {
+      document.getElementById('totalQtyDisplay').textContent = `Total Qty: ${totalMT.toFixed(2)} MT`;
+    }
+    document.getElementById('totalValDisplay').textContent = `Rs ${fmtINR(totalVal)}`;
+  }
+
+  function loadImageDataUrl(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function buildPdf() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+    const customer = (document.getElementById('customerName').value || 'Customer').trim();
+    const refStr = getRefString();
+    const qDate = formatLongDate(document.getElementById('quoteDate').value);
+    const vDate = formatLongDate(document.getElementById('validityDate').value);
+    const material = document.getElementById('materialType').value;
+    const brandSel = document.getElementById('brandSelect').value;
+    const brandName = brandSel === 'Others'
+      ? (document.getElementById('customBrand').value || 'Other Brand').trim()
+      : brandSel;
+    const site = (document.getElementById('siteLocation').value || 'your site location').trim();
+
+    // Logos
+    const kallatraLogo = await loadImageDataUrl('kallatra-logo.png');
+    if (kallatraLogo) {
+      doc.addImage(kallatraLogo, 'PNG', 14, 10, 62, 16);
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text('KALLATRA CORE LLP', 14, 18);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text('LLP IN - ACF-7779', 14, 23);
+    }
+
+    if (brandSel === 'Panther') {
+      const pantherLogo = await loadImageDataUrl('panther-logo.png');
+      if (pantherLogo) {
+        doc.addImage(pantherLogo, 'PNG', 156, 8, 40, 26);
+      }
+    }
+
+    // Divider under letterhead
+    doc.setDrawColor(180);
+    doc.setLineWidth(0.4);
+    doc.line(14, 36, 196, 36);
+
+    // To / Ref / Date
+    let y = 44;
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text('To', 14, y);
+    doc.text(`Ref: ${refStr}`, 196, y, { align: 'right' });
+
+    y += 5.5;
+    doc.setFont('helvetica', 'bold');
+    doc.text(customer, 14, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(qDate, 196, y, { align: 'right' });
+
+    // Salutation & Intro
+    y += 10;
+    doc.text('Dear Sir,', 14, y);
+
+    y += 7;
+    const quoteWord = state.quoteType === 'revised' ? 'revised' : 'best';
+    const intro = `With reference to your enquiry, please find below our ${quoteWord} quote for ${material} ${brandName} FE 550D TMT Rebars.`;
+    const introLines = doc.splitTextToSize(intro, 182);
+    doc.text(introLines, 14, y);
+    y += introLines.length * 5.5 + 3;
+
+    // Table
+    const { rows, totalMT, totalVal } = getComputedRows();
+    const showKg = state.mode === 'NOS' && state.displayWeight === 'KG';
+    const qtyLabel = showKg ? 'Quantity (Kg)' : 'Quantity (MT)';
+
+    const body = rows.map(r => [
+      r.section,
+      fmtINR(r.rate),
+      showKg ? (r.qtyMT * 1000).toFixed(0) : r.qtyMT.toFixed(2),
+      fmtINR(r.value)
+    ]);
+
+    body.push([
+      { content: 'Total', colSpan: 2, styles: { fontStyle: 'bold', halign: 'left' } },
+      { content: showKg ? (totalMT * 1000).toFixed(0) : totalMT.toFixed(2), styles: { fontStyle: 'bold' } },
+      { content: fmtINR(totalVal), styles: { fontStyle: 'bold' } }
+    ]);
+
+    doc.autoTable({
+      startY: y,
+      head: [['Sections', 'Post-GST\nRate', qtyLabel, 'Value (Rs)']],
+      body,
+      theme: 'grid',
+      margin: { left: 14, right: 14 },
+      headStyles: {
+        fillColor: [30, 41, 59],
+        textColor: [255, 255, 255],
+        fontSize: 10,
+        halign: 'center',
+        valign: 'middle'
+      },
+      styles: {
+        fontSize: 10,
+        cellPadding: 3,
+        halign: 'center',
+        textColor: [15, 23, 42]
+      },
+      columnStyles: {
+        0: { halign: 'left', fontStyle: 'bold' },
+        3: { halign: 'right' }
+      }
+    });
+
+    y = doc.lastAutoTable.finalY + 10;
+
+    // Terms & Conditions
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.text('Terms & Conditions', 14, y);
+    y += 5.5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+
+    const gstSentence = state.gstMode === 'INCL'
+      ? 'Quoted rate is including GST @ 18%.'
+      : 'Quoted rate is excluding GST @ 18%.';
+
+    const pSel = document.getElementById('paymentTerms').value;
+    let paymentSentence = '';
+    if (pSel === '100% Advance Payment' || pSel === 'Payment on Delivery') {
+      paymentSentence = `Payment: ${pSel}.`;
+    } else if (pSel === 'CUSTOM') {
+      const cp = (document.getElementById('customPayment').value || '').trim();
+      paymentSentence = `Payment: ${cp}`;
+    } else {
+      const days = pSel.split(' ')[0];
+      paymentSentence = `Payment: ${days} Days Credit against PDC. A late payment charges of 18% per annum will be charged if payment is delayed beyond the mentioned days.`;
+    }
+
+    const creditNoteOn = document.getElementById('includeCreditNote').checked;
+    const creditNoteTxt = (document.getElementById('creditNoteText').value || '').trim();
+    if (creditNoteOn && creditNoteTxt) {
+      paymentSentence += ` ${creditNoteTxt}`;
+    }
+
+    const terms = [
+      `1. The scope of our delivery is upto transportation to ${site}. Any unloading charges, mari kooly, extra cost at your site is beyond our scope and is to be borne by you. If any damage occurs to vehicle inside your premises due to your carelessness, cost of damage will be borne by you and if any halting, charge will be Rs.3,000/day.`,
+      `2. ${gstSentence}`,
+      `3. In the case of Steels, accepted tolerance limit of weight of consignment between different weighbridges is 0.5% and a positive or negative deviation within this range will not be treated as surplus or shortage.`,
+      `4. ${paymentSentence}`,
+      `5. Validity: This quotation is valid until ${vDate}.`
+    ];
+
+    terms.forEach(t => {
+      const lines = doc.splitTextToSize(t, 182);
+      doc.text(lines, 14, y);
+      y += lines.length * 4.5 + 2;
+    });
+
+    // Sign-off
+    y += 4;
+    doc.text('Your Faithfully,', 14, y);
+    y += 5;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Kallatra Core LLP', 14, y);
+
+    // Account Details Table
+    y += 8;
+    doc.autoTable({
+      startY: y,
+      body: [
+        ['Account Name', 'Kallatra Core LLP'],
+        ['Bank', 'HDFC Bank'],
+        ['Branch', 'Aluva'],
+        ['IFSC', 'HDFC0000310'],
+        ['Account', '50200106403017']
+      ],
+      theme: 'grid',
+      margin: { left: 14, right: 90 },
+      styles: { fontSize: 9, cellPadding: 2.2, textColor: [15, 23, 42] },
+      columnStyles: {
+        0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 34 },
+        1: { cellWidth: 72 }
+      }
+    });
+
+    const safeCustomer = customer.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const safeRef = refStr.replace(/[\/\s]+/g, '-');
+    const filename = `${safeRef}_${safeCustomer}.pdf`;
+
+    return { doc, filename };
+  }
+
+  async function handlePdfAction(action) {
+    const { doc, filename } = await buildPdf();
+
+    if (action === 'download') {
+      doc.save(filename);
+      return;
+    }
+
+    // Share PDF (Capacitor Native first, Web Share API fallback)
+    const isCapacitor = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+    if (isCapacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem && window.Capacitor.Plugins.Share) {
+      try {
+        const base64 = doc.output('datauristring').split(',')[1];
+        const saved = await window.Capacitor.Plugins.Filesystem.writeFile({
+          path: filename,
+          data: base64,
+          directory: 'CACHE'
+        });
+        await window.Capacitor.Plugins.Share.share({
+          title: filename,
+          text: `Quotation: ${filename}`,
+          url: saved.uri,
+          dialogTitle: 'Share Quotation PDF'
+        });
+        return;
+      } catch (err) {
+        alert('Share failed: ' + err.message);
+      }
+    }
+
+    // Browser fallback
+    const blob = doc.output('blob');
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+    } else {
+      doc.save(filename);
+    }
+  }
+
+  // Init
+  initDates();
+  renderTable();
+  updateRefPreview();
+</script>
+</body>
+</html>
